@@ -1,11 +1,42 @@
+'use client';
 import Image from 'next/image';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function ProductCard({ product }) {
-  const stockStatus = product.stock === 0 ? 'out-of-stock' : product.stock <= 5 ? 'low-stock' : 'in-stock';
-  const stockLabel = product.stock === 0 ? 'Out of Stock' : product.stock <= 5 ? 'Low Stock' : 'In Stock';
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
+
+  const stockStatus = product.stock === 0 || product.available === false
+    ? 'out-of-stock'
+    : product.stock <= 5
+    ? 'low-stock'
+    : 'in-stock';
+  const stockLabel =
+    stockStatus === 'out-of-stock' ? 'Out of Stock'
+    : stockStatus === 'low-stock' ? 'Low Stock'
+    : 'In Stock';
+
   const whatsappMsg = encodeURIComponent(
-    `Hi, I'm interested in "${product.name}" (${product.priceRange}). Could you share more details?`
+    `Hi, I'm interested in "${product.name}" (${product.priceRange || product.price_range}). Could you share more details?`
   );
+
+  async function handleAddToCart() {
+    setAdding(true);
+    const res = await fetch('/api/cart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productId: product.id }),
+    });
+    if (res.status === 401) {
+      router.push('/login?redirect=/products');
+      return;
+    }
+    setAdded(true);
+    setAdding(false);
+    setTimeout(() => setAdded(false), 2500);
+  }
 
   return (
     <div className="product-card" id={`product-${product.id}`}>
@@ -27,7 +58,7 @@ export default function ProductCard({ product }) {
         <h3>{product.name}</h3>
         <p>{product.description}</p>
         <div className="product-meta">
-          <span className="product-price">{product.priceRange}</span>
+          <span className="product-price">{product.priceRange || product.price_range}</span>
           <span className="product-weight">{product.weight} · {product.purity}</span>
         </div>
         <a
@@ -36,8 +67,15 @@ export default function ProductCard({ product }) {
           rel="noopener noreferrer"
           className="product-inquire"
         >
-          💬 Inquire on WhatsApp
+          💬 Enquire on WhatsApp
         </a>
+        <button
+          className={`product-cart-btn ${added ? 'added' : ''}`}
+          onClick={handleAddToCart}
+          disabled={adding || stockStatus === 'out-of-stock'}
+        >
+          {added ? '✓ Added to Cart' : adding ? 'Adding…' : '🛒 Save to Cart'}
+        </button>
       </div>
     </div>
   );
